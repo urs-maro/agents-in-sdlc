@@ -7,7 +7,7 @@
  */
 const SHEET = 'Registru';
 const FIRST_ROW = 11;   // primul rând cu înregistrări
-const VERSION = 'v6-locale';
+const VERSION = 'v7-ordine';
 
 /**
  * Formulele se scriu cu ',' intre argumente; in foile cu format romanesc (si altele cu virgula zecimala)
@@ -82,22 +82,28 @@ function adaugaRanduri(items) {
   const end = last + items.length;
   if (end < FIRST_ROW) return [];
 
-  // sortare cronologică: doar datele (B–I); formulele rămân pe loc
-  // la aceeași dată: întâi încasările (numerar G, apoi bancă F), apoi plățile
-  sh.getRange(FIRST_ROW, 2, end - FIRST_ROW + 1, 8).sort([
-    { column: 2, ascending: true }, { column: 7, ascending: false }, { column: 6, ascending: false },
-  ]);
+  // sortare cronologică făcută în script (sortarea din Sheets pune celulele goale în ordine imprevizibilă):
+  // după dată; la aceeași dată întâi încasările în numerar (G), apoi prin bancă (F), apoi plățile;
+  // altfel păstrează ordinea existentă. Doar datele (B–I) se mută; formulele rămân pe loc.
+  const block = sh.getRange(FIRST_ROW, 2, end - FIRST_ROW + 1, 8);
+  const toSerial = v => v instanceof Date
+    ? Math.round((Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()) - Date.UTC(1899, 11, 30)) / 86400000) : v;
+  const filled = v => v !== '' && v !== null;
+  const rank = r => filled(r[5]) ? 0 : filled(r[4]) ? 1 : 2;   // r[4]=F, r[5]=G
+  const data = block.getValues()
+    .map((r, i) => ({ r: [toSerial(r[0])].concat(r.slice(1)), i }))
+    .sort((a, b) => (a.r[0] - b.r[0]) || (rank(a.r) - rank(b.r)) || (a.i - b.i))
+    .map(x => x.r);
+  block.setValues(data);
 
-  const sorted = sh.getRange(FIRST_ROW, 2, end - FIRST_ROW + 1, 3).getValues().map(r => [
-    r[0] instanceof Date ? Math.round((Date.UTC(r[0].getFullYear(), r[0].getMonth(), r[0].getDate()) - Date.UTC(1899, 11, 30)) / 86400000) : r[0],
-    r[1], r[2]]);
+  const sorted = data.map(r => [r[0], r[1], r[2]]);
   return added.map(v => {
     const i = sorted.findIndex(r => r[0] === v[0] && r[1] === v[1] && r[2] === v[2]);
     return i >= 0 ? FIRST_ROW + i : null;
   });
 }
 
-/** Deschide linkul /exec în browser: dacă vezi "v6-locale", rulează scriptul corect. */
+/** Deschide linkul /exec în browser: dacă vezi "v7-ordine", rulează scriptul corect. */
 function doGet() {
   return out({ ok: true, version: VERSION });
 }
