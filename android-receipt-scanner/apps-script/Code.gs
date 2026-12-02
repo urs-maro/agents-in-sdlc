@@ -7,7 +7,7 @@
  */
 const SHEET = 'Registru';
 const FIRST_ROW = 11;   // primul rând cu înregistrări
-const VERSION = 'v8-pdf-zi';
+const VERSION = 'v9-pdf-an';
 
 /**
  * Formulele se scriu cu ',' intre argumente; in foile cu format romanesc (si altele cu virgula zecimala)
@@ -103,7 +103,7 @@ function adaugaRanduri(items) {
   });
 }
 
-/** Deschide linkul /exec în browser: dacă vezi "v8-pdf-zi", rulează scriptul corect. */
+/** Deschide linkul /exec în browser: dacă vezi "v9-pdf-an", rulează scriptul corect. */
 function doGet() {
   return out({ ok: true, version: VERSION });
 }
@@ -127,6 +127,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Contabil Primar')
     .addItem('Generează PDF pentru o lună…', 'genereazaPdfManual')
     .addItem('Generează PDF pentru luna trecută', 'genereazaPdfLunaTrecuta')
+    .addItem('Generează PDF pentru toate lunile anului…', 'genereazaPdfAn')
     .addSeparator()
     .addItem('Activează PDF automat lunar', 'instaleazaPdfLunar')
     .addSeparator()
@@ -178,7 +179,8 @@ function genereazaPdfManual() {
 }
 
 /** Generează PDF-ul pentru luna/anul date; îl salvează și îl trimite. */
-function genereazaPdf(luna, an) {
+function genereazaPdf(luna, an, trimite) {
+  if (trimite === undefined) trimite = true;
   const ss = SpreadsheetApp.getActive();
   const sh = ss.getSheetByName(PRINT_SHEET);
   const vechi = [sh.getRange('B6').getValue(), sh.getRange('D6').getValue()];
@@ -204,7 +206,7 @@ function genereazaPdf(luna, an) {
 
   // Email către proprietarul scriptului
   const email = Session.getEffectiveUser().getEmail();
-  MailApp.sendEmail({
+  if (trimite) MailApp.sendEmail({
     to: email,
     subject: 'Registru de încasări și plăți – ' + LUNI[luna - 1] + ' ' + an,
     body: 'Atașat este Registrul de încasări și plăți pentru ' + LUNI[luna - 1] + ' ' + an +
@@ -240,6 +242,41 @@ function rezumatTaxe_(luna, an) {
     '  De pus deoparte acum: ' + suma + '\n' +
     '  Total taxe estimate pe an: ' + estimat + '\n\n' +
     titlu + ':\n' + (oblig || '  • nimic special');
+}
+
+/** Meniu: PDF pentru fiecare lună cu înregistrări din anul ales; un singur email cu toate. */
+function genereazaPdfAn() {
+  const ui = SpreadsheetApp.getUi();
+  const tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
+  const anCurent = Number(Utilities.formatDate(new Date(), tz, 'yyyy'));
+  const r = ui.prompt('PDF pentru tot anul', 'Anul (ex: ' + anCurent + '):', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const an = Number(r.getResponseText().trim() || anCurent);
+  if (!(an > 2000 && an < 2100)) { ui.alert('An invalid.'); return; }
+
+  // lunile cu înregistrări în Registru
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
+  const n = Math.max(sh.getLastRow() - FIRST_ROW + 1, 1);
+  const luni = new Set();
+  sh.getRange(FIRST_ROW, 2, n, 1).getValues().forEach(([v]) => {
+    if (v instanceof Date && Number(Utilities.formatDate(v, tz, 'yyyy')) === an) {
+      luni.add(Number(Utilities.formatDate(v, tz, 'M')));
+    }
+  });
+  const lista = Array.from(luni).sort((a, b) => a - b);
+  if (!lista.length) { ui.alert('Nicio înregistrare în ' + an + '.'); return; }
+
+  const fisiere = lista.map(l => genereazaPdf(l, an, false));
+  const email = Session.getEffectiveUser().getEmail();
+  MailApp.sendEmail({
+    to: email,
+    subject: 'Registru de încasări și plăți – ' + an + ' (' + lista.length + ' luni)',
+    body: 'Atașate sunt registrele pentru: ' + lista.map(l => LUNI[l - 1]).join(', ') + ' ' + an +
+      '.\nCopii salvate în Google Drive, în Contabil Primar / Registru ' + an + '.\n\n— Contabil Primar',
+    attachments: fisiere.map(f => f.getBlob()),
+  });
+  ui.alert('Gata: ' + lista.length + ' PDF-uri (' + lista.map(l => LUNI[l - 1]).join(', ') +
+    ') salvate în Drive și trimise într-un singur email.');
 }
 
 function subfolder(parent, name) {
