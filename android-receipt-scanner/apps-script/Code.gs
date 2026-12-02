@@ -7,7 +7,7 @@
  */
 const SHEET = 'Registru';
 const FIRST_ROW = 11;   // primul rând cu înregistrări
-const VERSION = 'v9-pdf-an';
+const VERSION = 'v10-linii';
 
 /**
  * Formulele se scriu cu ',' intre argumente; in foile cu format romanesc (si altele cu virgula zecimala)
@@ -103,7 +103,7 @@ function adaugaRanduri(items) {
   });
 }
 
-/** Deschide linkul /exec în browser: dacă vezi "v9-pdf-an", rulează scriptul corect. */
+/** Deschide linkul /exec în browser: dacă vezi "v10-linii", rulează scriptul corect. */
 function doGet() {
   return out({ ok: true, version: VERSION });
 }
@@ -188,6 +188,8 @@ function genereazaPdf(luna, an, trimite) {
   sh.getRange('D6').setValue(an);
   SpreadsheetApp.flush();
   Utilities.sleep(3000); // lasă formulele să se recalculeze
+  liniiTabelPrint_(sh);
+  SpreadsheetApp.flush();
 
   const url = 'https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?' + [
     'format=pdf', 'gid=' + sh.getSheetId(), 'size=A4', 'portrait=true', 'fitw=true',
@@ -242,6 +244,31 @@ function rezumatTaxe_(luna, an) {
     '  De pus deoparte acum: ' + suma + '\n' +
     '  Total taxe estimate pe an: ' + estimat + '\n\n' +
     titlu + ':\n' + (oblig || '  • nimic special');
+}
+
+/**
+ * Linii despărțitoare în tabelul tipărit: de la capul de tabel (rândul 7) până la
+ * „TOTAL DE LA ÎNCEPUTUL ANULUI”. Restul foii rămâne fără linii (nu se tipăresc pagini goale).
+ */
+function liniiTabelPrint_(sh) {
+  const PRIMUL = 9, ULTIMUL = 399;
+  const gri = '#9e9e9e';
+  sh.getRange(PRIMUL, 1, ULTIMUL - PRIMUL + 1, 8).setBorder(false, false, false, false, false, false);
+  const colC = sh.getRange(PRIMUL, 3, ULTIMUL - PRIMUL + 1, 1).getDisplayValues();
+  let total = -1;
+  colC.forEach(([v], i) => { if (String(v).indexOf('TOTAL DE LA') === 0) total = PRIMUL + i; });
+  if (total < 0) return;
+  const tabel = sh.getRange(7, 1, total - 7 + 1, 8);
+  tabel.setBorder(true, true, true, true, true, true, gri, SpreadsheetApp.BorderStyle.SOLID);
+  // chenar mai gros în jur și sub capul de tabel
+  tabel.setBorder(true, true, true, true, null, null, 'black', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange(8, 1, 1, 8).setBorder(null, null, true, null, null, null, 'black', SpreadsheetApp.BorderStyle.SOLID);
+  // linie neagră deasupra totalurilor
+  colC.forEach(([v], i) => {
+    if (v === 'TOTAL LUNĂ') {
+      sh.getRange(PRIMUL + i, 1, 1, 8).setBorder(true, null, null, null, null, null, 'black', SpreadsheetApp.BorderStyle.SOLID);
+    }
+  });
 }
 
 /** Meniu: PDF pentru fiecare lună cu înregistrări din anul ales; un singur email cu toate. */
