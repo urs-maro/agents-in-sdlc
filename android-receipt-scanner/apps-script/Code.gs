@@ -329,6 +329,7 @@ function sincronizeazaOblio() {
       .map(r => String(r[0]).toUpperCase().replace(/[^A-Z0-9]/g, '') + '|' + Math.round((nr_(r[3]) + nr_(r[4])) * 100));
 
     const facturi = oblioFacturi_();
+    console.log('Oblio: ' + facturi.length + ' facturi citite');
     const noi = [], neincasate = [];
     facturi.forEach(f => {
       const serieNr = (f.seriesName || '') + ' ' + (f.number || '');
@@ -358,6 +359,8 @@ function sincronizeazaOblio() {
         });
       });
       const rest = Math.round((total - incasat) * 100) / 100;
+      console.log(serieNr.trim() + ': total ' + total + ', încasat ' + incasat + ', rest ' + rest +
+        ', collected=' + f.collected + ', încasări=' + collects.length);
       if (!truthy_(f.collected) && rest > 0.009) {
         const scad = f.dueDate ? serialZi(String(f.dueDate).slice(0, 10)) : '';
         neincasate.push([serieNr.trim(), f.client && f.client.name || '', serialZi(String(f.issueDate).slice(0, 10)),
@@ -368,6 +371,7 @@ function sincronizeazaOblio() {
     if (noi.length) adaugaRanduri(noi);
     props.setProperty('OBLIO_IMPORTATE', JSON.stringify(Array.from(done)));
     scrieNeincasate_(neincasate);
+    console.log('Registru: ' + noi.length + ' rânduri noi; neîncasate scrise: ' + neincasate.length);
     try {
       SpreadsheetApp.getActive().toast(noi.length + ' încasări noi importate; ' + neincasate.length +
         ' facturi neîncasate.', 'Oblio', 8);
