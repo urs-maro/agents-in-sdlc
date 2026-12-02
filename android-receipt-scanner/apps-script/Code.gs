@@ -7,7 +7,16 @@
  */
 const SHEET = 'Registru';
 const FIRST_ROW = 11;   // primul rând cu înregistrări
-const VERSION = 'v5-aport';
+const VERSION = 'v6-locale';
+
+/**
+ * Formulele se scriu cu ',' intre argumente; in foile cu format romanesc (si altele cu virgula zecimala)
+ * Sheets cere ';'. fx() adapteaza formula la formatul foii. (Formulele noastre nu contin virgule in texte.)
+ */
+function fx(formula) {
+  const loc = SpreadsheetApp.getActive().getSpreadsheetLocale() || 'en_US';
+  return /^(en|ja|zh|ko|th|he|iw|hi)/i.test(loc) ? formula : formula.replace(/,/g, ';');
+}
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -62,11 +71,11 @@ function adaugaRanduri(items) {
     sh.getRange(row, 2, 1, 8).setValues([vals]);
     sh.getRange(row, 2).setNumberFormat('dd.mm.yyyy');
     sh.getRange(row, 6, 1, 4).setNumberFormat('#,##0.00');
-    sh.getRange(row, 1).setFormula(`=IF(B${row}="","",ROW()-10)`);
+    sh.getRange(row, 1).setFormula(fx(`=IF(B${row}="","",ROW()-10)`));
     sh.getRange(row, 10, 1, 3).setFormulas([[
-      `=IF(COUNT(F${row}:I${row})=0,"",$J$7+SUM($F$${FIRST_ROW}:F${row})-SUM($H$${FIRST_ROW}:H${row}))`,
-      `=IF(COUNT(F${row}:I${row})=0,"",$K$7+SUM($G$${FIRST_ROW}:G${row})-SUM($I$${FIRST_ROW}:I${row}))`,
-      `=IF(J${row}="","",J${row}+K${row})`,
+      fx(`=IF(COUNT(F${row}:I${row})=0,"",$J$7+SUM($F$${FIRST_ROW}:F${row})-SUM($H$${FIRST_ROW}:H${row}))`),
+      fx(`=IF(COUNT(F${row}:I${row})=0,"",$K$7+SUM($G$${FIRST_ROW}:G${row})-SUM($I$${FIRST_ROW}:I${row}))`),
+      fx(`=IF(J${row}="","",J${row}+K${row})`),
     ]]);
     added.push(vals);
   });
@@ -85,7 +94,7 @@ function adaugaRanduri(items) {
   });
 }
 
-/** Deschide linkul /exec în browser: dacă vezi "v5-aport", rulează scriptul corect. */
+/** Deschide linkul /exec în browser: dacă vezi "v6-locale", rulează scriptul corect. */
 function doGet() {
   return out({ ok: true, version: VERSION });
 }
@@ -375,7 +384,7 @@ function scrieNeincasate_(rows) {
     sh.getRange(5, 1, rows.length, 7).setValues(rows);
     const n = rows.length;
     sh.getRange(5, 8, n, 1).setFormulas(rows.map((r, i) =>
-      [`=IF(D${5 + i}="","",MAX(0,TODAY()-D${5 + i}))`]));
+      [fx(`=IF(D${5 + i}="","",MAX(0,TODAY()-D${5 + i}))`)]));
     sh.getRange(5, 3, n, 2).setNumberFormat('dd.mm.yyyy');
     sh.getRange(5, 5, n, 3).setNumberFormat('#,##0.00');
     sh.getRange(5 + n, 1).setValue('TOTAL').setFontWeight('bold');
