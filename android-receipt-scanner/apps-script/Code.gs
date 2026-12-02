@@ -7,7 +7,7 @@
  */
 const SHEET = 'Registru';
 const FIRST_ROW = 11;   // primul rând cu înregistrări
-const VERSION = 'v7-ordine';
+const VERSION = 'v8-pdf-zi';
 
 /**
  * Formulele se scriu cu ',' intre argumente; in foile cu format romanesc (si altele cu virgula zecimala)
@@ -103,7 +103,7 @@ function adaugaRanduri(items) {
   });
 }
 
-/** Deschide linkul /exec în browser: dacă vezi "v7-ordine", rulează scriptul corect. */
+/** Deschide linkul /exec în browser: dacă vezi "v8-pdf-zi", rulează scriptul corect. */
 function doGet() {
   return out({ ok: true, version: VERSION });
 }
@@ -114,7 +114,7 @@ function out(o) {
 
 /* =====================================================================
  * PDF LUNAR – Registrul de încasări și plăți
- * Pe 1 ale lunii generează PDF-ul lunii trecute din tab-ul "Tipărire registru",
+ * Pe 10 ale lunii (sau ziua din PDF_ZI) generează PDF-ul lunii trecute din tab-ul "Tipărire registru",
  * îl salvează în Drive (Contabil Primar / Registru <an>) și îl trimite pe email.
  * Instalare: rulează o singură dată funcția instaleazaPdfLunar().
  * ===================================================================== */
@@ -136,14 +136,25 @@ function onOpen() {
 }
 
 /** Rulează o dată: creează declanșatorul lunar (ziua 1, ora 7). */
+/**
+ * Ziua din lună în care se generează automat PDF-ul lunii trecute.
+ * Implicit 10 (după ce ai extrasul). Se poate schimba din Script Properties: PDF_ZI = 1…28.
+ */
+function ziPdf_() {
+  const z = Number(PropertiesService.getScriptProperties().getProperty('PDF_ZI') || 10);
+  return (z >= 1 && z <= 28) ? Math.floor(z) : 10;
+}
+
 function instaleazaPdfLunar() {
   ScriptApp.getProjectTriggers()
     .filter(t => t.getHandlerFunction() === 'genereazaPdfLunaTrecuta')
     .forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('genereazaPdfLunaTrecuta').timeBased().onMonthDay(1).atHour(7).create();
-  console.log('Gata: PDF-ul registrului se va genera automat pe 1 ale fiecărei luni.');
+  const zi = ziPdf_();
+  ScriptApp.newTrigger('genereazaPdfLunaTrecuta').timeBased().onMonthDay(zi).atHour(7).create();
+  const msg = 'PDF-ul registrului pentru luna trecută se va genera automat pe ' + zi + ' ale fiecărei luni.';
+  console.log('Gata: ' + msg);
   try {
-    SpreadsheetApp.getActive().toast('PDF-ul registrului se va genera automat pe 1 ale fiecărei luni.', 'Contabil Primar', 8);
+    SpreadsheetApp.getActive().toast(msg, 'Contabil Primar', 8);
   } catch (e) { /* fără foaie deschisă */ }
 }
 
