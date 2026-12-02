@@ -83,7 +83,10 @@ function adaugaRanduri(items) {
   if (end < FIRST_ROW) return [];
 
   // sortare cronologică: doar datele (B–I); formulele rămân pe loc
-  sh.getRange(FIRST_ROW, 2, end - FIRST_ROW + 1, 8).sort([{ column: 2, ascending: true }, { column: 7, ascending: false }]);
+  // la aceeași dată: întâi încasările (numerar G, apoi bancă F), apoi plățile
+  sh.getRange(FIRST_ROW, 2, end - FIRST_ROW + 1, 8).sort([
+    { column: 2, ascending: true }, { column: 7, ascending: false }, { column: 6, ascending: false },
+  ]);
 
   const sorted = sh.getRange(FIRST_ROW, 2, end - FIRST_ROW + 1, 3).getValues().map(r => [
     r[0] instanceof Date ? Math.round((Date.UTC(r[0].getFullYear(), r[0].getMonth(), r[0].getDate()) - Date.UTC(1899, 11, 30)) / 86400000) : r[0],
